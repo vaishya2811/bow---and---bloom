@@ -165,3 +165,19 @@ footer {
     color: var(--text);
     box-shadow: 0 3px 10px rgba(184, 92, 120, 0.06);
 }
+.task-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.delete-form {
+    margin-left: auto;
+}
+
+.delete-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}

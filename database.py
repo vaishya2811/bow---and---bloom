@@ -34,6 +34,16 @@ def complete_task(task_id):
 
     connection.commit()
     connection.close()
+def delete_task(task_id):
+    connection = sqlite3.connect("tasks.db")
+
+    connection.execute(
+        "DELETE FROM tasks WHERE id = ?",
+        (task_id,)
+    )
+
+    connection.commit()
+    connection.close()
 def get_tasks():
     connection = sqlite3.connect("tasks.db")
     connection.row_factory = sqlite3.Row

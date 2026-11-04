@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Bow & Bloom | My To-Do List</title>
+
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
 <body>
     <main>
+
         <header>
             <p>♡ a little space for your big dreams ♡</p>
             <h1>Bow & Bloom 🎀</h1>
@@ -17,45 +20,91 @@
         </header>
 
         <section>
-            <h2>My little to-do list</h2>
-            <form action="/add-task" method="POST">
-    <input
-        type="text"
-        name="task"
-        placeholder="What would you like to do?"
-        aria-label="New task"
-        required
-    >
 
-    <button type="submit">Add task +</button>
+            <h2>My little to-do list</h2>
+
+            <form action="/add-task" method="POST">
+                <input
+                    type="text"
+                    name="task"
+                    placeholder="What would you like to do?"
+                    aria-label="New task"
+                    required
+                >
+
+                <button type="submit">Add task +</button>
+            </form>
+
+            {% if tasks %}
+
+                <div class="task-filters">
+
+                    <button type="button" class="filter-btn active" data-filter="all">
+                        All
+                    </button>
+
+                    <button type="button" class="filter-btn" data-filter="pending">
+                        Pending
+                    </button>
+
+                    <button type="button" class="filter-btn" data-filter="completed">
+                        Completed
+                    </button>
+
+                </div>
+
+                <input
+                    type="text"
+                    id="task-search"
+                    placeholder="Search your tasks..."
+                    aria-label="Search tasks"
+                >
+
+                <ul class="task-list">
+
+                    {% for task in tasks %}
+
+                        <li data-status="{{ 'completed' if task['completed'] else 'pending' }}">
+
+                            <span>{{ task["title"] }}</span>
+
+                            {% if not task["completed"] %}
+
+    <form action="{{ url_for('complete_task_route', task_id=task['id']) }}" method="POST">
+        <button type="submit">♡ Complete</button>
+    </form>
+
+{% else %}
+
+    <span>✓ Completed</span>
+
+{% endif %}
+
+<form class="delete-form" action="{{ url_for('delete_task_route', task_id=task['id']) }}" method="POST">
+    <button type="submit" class="delete-btn">Delete</button>
 </form>
 
-            <div>
-    {% if tasks %}
-        <ul class="task-list">
-            {% for task in tasks %}
-                <li>
-                    <span>{{ task["title"] }}</span>
+                        </li>
 
-                    {% if not task["completed"] %}
-                        <form action="{{ url_for('complete_task_route', task_id=task['id']) }}" method="POST">
-                            <button type="submit">♡ Complete</button>
-                        </form>
-                    {% else %}
-                        <span>✓ Completed</span>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>Your tasks will bloom here 🌷</p>
-    {% endif %}
-</div>
+                    {% endfor %}
+
+                </ul>
+
+            {% else %}
+
+                <p>Your tasks will bloom here 🌷</p>
+
+            {% endif %}
+
         </section>
 
         <footer>
             Made with ♡ and a little pink magic
         </footer>
+
     </main>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
 </body>
 </html>
