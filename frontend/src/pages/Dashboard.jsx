@@ -1,4 +1,5 @@
 
+
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
@@ -6,18 +7,57 @@ import "./Dashboard.css";
 
 const STATUS_OPTIONS = ["PENDING", "IN_PROGRESS", "COMPLETED"];
 
+const KANBAN_COLUMNS = [
+  {
+    status: "PENDING",
+    title: "To Do",
+    icon: "🌸",
+    description: "Little steps start here",
+  },
+  {
+    status: "IN_PROGRESS",
+    title: "In Progress",
+    icon: "🦢",
+    description: "You're making progress",
+  },
+  {
+    status: "COMPLETED",
+    title: "Completed",
+    icon: "✨",
+    description: "Look how far you've come!",
+  },
+];
+
+// Convert an API datetime into the YYYY-MM-DD format
+// required by an HTML date input.
+function formatDateForInput(dateValue) {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function Dashboard() {
   const { user, token, logout } = useAuth();
 
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [filter, setFilter] = useState("ALL");
+  const [dueDate, setDueDate] = useState("");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
+  const [dragOverStatus, setDragOverStatus] = useState(null);
 
   async function loadTasks() {
     setLoading(true);
@@ -48,16 +88,25 @@ function Dashboard() {
     setSaving(true);
     setError("");
 
+    // Treat the selected date as the end of that day
+    // in the user's local timezone, then convert it to UTC.
+    const formattedDueDate = dueDate
+      ? new Date(`${dueDate}T23:59:59`).toISOString()
+      : null;
+
     try {
+      const taskData = {
+        title: title.trim(),
+        description: description.trim() || null,
+        due_date: formattedDueDate,
+      };
+
       if (editingId) {
         await apiRequest(
           `/tasks/${editingId}`,
           {
             method: "PATCH",
-            body: JSON.stringify({
-              title: title.trim(),
-              description: description.trim() || null,
-            }),
+            body: JSON.stringify(taskData),
           },
           token
         );
@@ -66,10 +115,7 @@ function Dashboard() {
           "/tasks/",
           {
             method: "POST",
-            body: JSON.stringify({
-              title: title.trim(),
-              description: description.trim() || null,
-            }),
+            body: JSON.stringify(taskData),
           },
           token
         );
@@ -77,6 +123,7 @@ function Dashboard() {
 
       setTitle("");
       setDescription("");
+      setDueDate("");
       setEditingId(null);
 
       await loadTasks();
@@ -106,6 +153,39 @@ function Dashboard() {
     }
   }
 
+  function handleDragStart(event, task) {
+    setDraggedTaskId(task.id);
+
+    event.dataTransfer.setData("text/plain", String(task.id));
+    event.dataTransfer.effectAllowed = "move";
+  }
+
+  function handleDragOver(event, status) {
+    event.preventDefault();
+
+    event.dataTransfer.dropEffect = "move";
+    setDragOverStatus(status);
+  }
+
+  async function handleDrop(event, newStatus) {
+    event.preventDefault();
+
+    const taskId = Number(
+      event.dataTransfer.getData("text/plain")
+    );
+
+    const task = tasks.find((item) => item.id === taskId);
+
+    setDragOverStatus(null);
+    setDraggedTaskId(null);
+
+    if (!task || task.status === newStatus) {
+      return;
+    }
+
+    await changeStatus(task, newStatus);
+  }
+
   async function deleteTask(taskId) {
     const confirmed = window.confirm(
       "Are you sure you want to delete this task?"
@@ -132,21 +212,38 @@ function Dashboard() {
     setEditingId(task.id);
     setTitle(task.title);
     setDescription(task.description || "");
+    setDueDate(formatDateForInput(task.due_date));
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function cancelEditing() {
+    setEditingId(null);
+    setTitle("");
+    setDescription("");
+    setDueDate("");
+    setError("");
+  }
+
   const filteredTasks = useMemo(() => {
-    return tasks.filter((task) => {
-      const matchesStatus =
-        filter === "ALL" || task.status === filter;
+    return tasks.filter((task) =>
+      task.title.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [tasks, search]);
 
-      const matchesSearch =
-        task.title.toLowerCase().includes(search.toLowerCase());
-
-      return matchesStatus && matchesSearch;
-    });
-  }, [tasks, filter, search]);
+  const tasksByStatus = useMemo(() => {
+    return {
+      PENDING: filteredTasks.filter(
+        (task) => task.status === "PENDING"
+      ),
+      IN_PROGRESS: filteredTasks.filter(
+        (task) => task.status === "IN_PROGRESS"
+      ),
+      COMPLETED: filteredTasks.filter(
+        (task) => task.status === "COMPLETED"
+      ),
+    };
+  }, [filteredTasks]);
 
   const completed = tasks.filter(
     (task) => task.status === "COMPLETED"
@@ -175,7 +272,9 @@ function Dashboard() {
         </a>
 
         <div className="dashboard-user">
-          <span>Welcome, {user?.display_name || "Bloom"} ♡</span>
+          <span>
+            Welcome, {user?.display_name || "Bloom"} ♡
+          </span>
           <button onClick={logout}>Logout</button>
         </div>
       </header>
@@ -238,6 +337,30 @@ function Dashboard() {
               rows={3}
             />
 
+            {/* Due Date */}
+            <div className="due-date-field">
+              <label htmlFor="task-due-date">
+                Due date ♡
+              </label>
+
+              <input
+                id="task-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
+
+              {dueDate && (
+                <button
+                  type="button"
+                  className="cancel-button"
+                  onClick={() => setDueDate("")}
+                >
+                  Clear date
+                </button>
+              )}
+            </div>
+
             <div className="task-form-actions">
               <button type="submit" disabled={saving}>
                 {saving
@@ -251,11 +374,7 @@ function Dashboard() {
                 <button
                   type="button"
                   className="cancel-button"
-                  onClick={() => {
-                    setEditingId(null);
-                    setTitle("");
-                    setDescription("");
-                  }}
+                  onClick={cancelEditing}
                 >
                   Cancel
                 </button>
@@ -264,11 +383,11 @@ function Dashboard() {
           </form>
         </section>
 
-        {/* Task List */}
+        {/* Kanban Board */}
         <section className="task-list-section">
           <div className="section-heading">
-            <h2>My little to-do list 🌷</h2>
-            <p>Your goals, one step at a time.</p>
+            <h2>My little task board 🌷</h2>
+            <p>Organise your goals, one little step at a time.</p>
           </div>
 
           <div className="task-controls">
@@ -278,72 +397,124 @@ function Dashboard() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="ALL">All tasks</option>
-              <option value="PENDING">Pending</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="COMPLETED">Completed</option>
-            </select>
           </div>
 
-          {error && <p className="dashboard-error">{error}</p>}
+          {error && (
+            <p className="dashboard-error">{error}</p>
+          )}
 
           {loading ? (
-            <p className="empty-state">Gathering your little goals... ♡</p>
-          ) : filteredTasks.length === 0 ? (
-            <div className="empty-state">
-              <span>🌸</span>
-              <h3>No tasks found</h3>
-              <p>Let's add something lovely to your list!</p>
-            </div>
+            <p className="empty-state">
+              Gathering your little goals... ♡
+            </p>
           ) : (
-            <div className="task-list">
-              {filteredTasks.map((task) => (
-                <article className="task-item" key={task.id}>
-                  <div className="task-details">
-                    <h3>{task.title}</h3>
+            <div className="kanban-board">
+              {KANBAN_COLUMNS.map((column) => {
+                const columnTasks = tasksByStatus[column.status];
 
-                    {task.description && (
-                      <p>{task.description}</p>
-                    )}
+                return (
+                  <section
+                    className={`kanban-column ${column.status.toLowerCase()} ${
+                      dragOverStatus === column.status ? "drag-over" : ""
+                    }`}
+                    key={column.status}
+                    onDragOver={(event) =>
+                      handleDragOver(event, column.status)
+                    }
+                    onDrop={(event) =>
+                      handleDrop(event, column.status)
+                    }
+                    onDragLeave={() => setDragOverStatus(null)}
+                  >
+                    <div className="kanban-column-heading">
+                      <div>
+                        <h3>
+                          {column.icon} {column.title}
+                        </h3>
+                        <p>{column.description}</p>
+                      </div>
 
-                    <span className={`status-label ${task.status.toLowerCase()}`}>
-                      {task.status.replace("_", " ")}
-                    </span>
-                  </div>
+                      <span className="kanban-count">
+                        {columnTasks.length}
+                      </span>
+                    </div>
 
-                  <div className="task-actions">
-                    <select
-                      aria-label={`Status for ${task.title}`}
-                      value={task.status}
-                      onChange={(e) =>
-                        changeStatus(task, e.target.value)
-                      }
-                    >
-                      {STATUS_OPTIONS.map((status) => (
-                        <option key={status} value={status}>
-                          {status.replace("_", " ")}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="kanban-task-list">
+                      {columnTasks.length === 0 ? (
+                        <div className="kanban-empty">
+                          <span>♡</span>
+                          <p>No tasks here yet</p>
+                        </div>
+                      ) : (
+                        columnTasks.map((task) => (
+                          <article
+                            className={`kanban-task-card ${
+                              draggedTaskId === task.id ? "dragging" : ""
+                            }`}
+                            key={task.id}
+                            draggable={true}
+                            onDragStart={(event) =>
+                              handleDragStart(event, task)
+                            }
+                            onDragEnd={() => {
+                              setDraggedTaskId(null);
+                              setDragOverStatus(null);
+                            }}
+                          >
+                            <div className="kanban-task-details">
+                              <h4>{task.title}</h4>
 
-                    <button onClick={() => editTask(task)}>
-                      Edit
-                    </button>
+                              {task.description && (
+                                <p>{task.description}</p>
+                              )}
 
-                    <button
-                      className="delete-button"
-                      onClick={() => deleteTask(task.id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </article>
-              ))}
+                              {task.due_date && (
+                                <p className="task-due-date">
+                                  <span>📅</span>{" "}
+                                  Due: {new Date(task.due_date).toLocaleDateString()}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="kanban-task-actions">
+                              <select
+                                aria-label={`Move ${task.title} to another status`}
+                                value={task.status}
+                                onChange={(e) =>
+                                  changeStatus(task, e.target.value)
+                                }
+                              >
+                                {STATUS_OPTIONS.map((status) => (
+                                  <option key={status} value={status}>
+                                    {status.replace("_", " ")}
+                                  </option>
+                                ))}
+                              </select>
+
+                              <div className="kanban-buttons">
+                                <button
+                                  type="button"
+                                  onClick={() => editTask(task)}
+                                >
+                                  Edit
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="delete-button"
+                                  onClick={() => deleteTask(task.id)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        ))
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </section>

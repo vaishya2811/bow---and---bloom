@@ -374,3 +374,243 @@
     font-size: 45px;
   }
 }
+
+/* =================================
+   KANBAN BOARD
+================================= */
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 25px;
+  align-items: start;
+}
+
+.kanban-column {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #f1dce5;
+  border-radius: 18px;
+  background: #fffafd;
+  min-height: 300px;
+}
+
+.kanban-column.pending {
+  background: #fff6f8;
+}
+
+.kanban-column.in_progress {
+  background: #f8f5ff;
+}
+
+.kanban-column.completed {
+  background: #f4faf5;
+}
+
+.kanban-column-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.kanban-column-heading h3 {
+  color: #49343d;
+  font-family: "Playfair Display", serif;
+  font-size: 19px;
+  margin-bottom: 5px;
+}
+
+.kanban-column-heading p {
+  color: #9b7b89;
+  font-size: 12px;
+}
+
+.kanban-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 50px;
+  background: #f8e2eb;
+  color: #a34e72;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kanban-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.kanban-task-card {
+  background: #ffffff;
+  border: 1px solid #f1dce5;
+  border-radius: 13px;
+  padding: 16px;
+  box-shadow: 0 3px 10px rgba(130, 75, 100, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kanban-task-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 15px rgba(130, 75, 100, 0.10);
+}
+
+.kanban-task-details h4 {
+  color: #49343d;
+  font-size: 15px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.kanban-task-details p {
+  color: #927b85;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kanban-task-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.kanban-task-actions select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #ead5df;
+  border-radius: 8px;
+  background: #fffafd;
+  color: #80566b;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kanban-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.kanban-buttons button {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #e9c8d7;
+  border-radius: 8px;
+  background: #fff3f7;
+  color: #a34e72;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kanban-buttons .delete-button {
+  background: #fff1f1;
+  border-color: #f0cece;
+  color: #b65b65;
+}
+
+.kanban-empty {
+  padding: 35px 10px;
+  text-align: center;
+  color: #b18d9e;
+}
+
+.kanban-empty span {
+  display: block;
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.kanban-empty p {
+  font-size: 13px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .kanban-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+
+  .kanban-column {
+    min-height: 200px;
+  }
+}
+
+/* Drag and Drop */
+
+.kanban-task-card {
+  cursor: grab;
+  user-select: none;
+}
+
+.kanban-task-card:active {
+  cursor: grabbing;
+}
+
+.kanban-task-card.dragging {
+  opacity: 0.4;
+  transform: scale(0.97);
+}
+
+.kanban-column.drag-over {
+  border: 2px dashed #d98bab;
+  background: #fff0f5;
+  transform: scale(1.01);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.kanban-column.in_progress.drag-over {
+  background: #f1eaff;
+  border-color: #b49add;
+}
+
+.kanban-column.completed.drag-over {
+  background: #eaf7ed;
+  border-color: #91c99e;
+}
+
+/* Due Date Field */
+.due-date-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.due-date-field label {
+  color: #80566b;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.due-date-field input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ead5df;
+  border-radius: 10px;
+  background: #fffafd;
+  color: #49343d;
+  font-family: inherit;
+}
+
+.task-due-date {
+  margin-top: 10px;
+  color: #94677e;
+  font-size: 13px;
+  font-weight: 600;
+}
