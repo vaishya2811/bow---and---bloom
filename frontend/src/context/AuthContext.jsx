@@ -2,10 +2,16 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
 } from "react";
 
-import { apiRequest } from "../services/api";
+import {
+  apiRequest,
+  refreshAccessToken,
+  setAccessToken,
+  setTokenRefreshCallback,
+} from "../services/api";
 
 const AuthContext = createContext(null);
 
@@ -13,6 +19,44 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
+
+  // Keep React state synchronized with tokens refreshed by api.js.
+  useEffect(() => {
+    setTokenRefreshCallback(setToken);
+
+    return () => {
+      setTokenRefreshCallback(null);
+    };
+  }, []);
+
+  // Restore the user's session when the application starts.
+  useEffect(() => {
+    async function restoreSession() {
+      try {
+        const newToken = await refreshAccessToken();
+
+        setAccessToken(newToken);
+        setToken(newToken);
+
+        const currentUser = await apiRequest(
+          "/auth/me",
+          {},
+          newToken
+        );
+
+        setUser(currentUser);
+      } catch {
+        setAccessToken(null);
+        setToken(null);
+        setUser(null);
+      } finally {
+        setInitializing(false);
+      }
+    }
+
+    restoreSession();
+  }, []);
 
   async function register(userData) {
     return await apiRequest("/auth/register", {
@@ -30,6 +74,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, password }),
       });
 
+      setAccessToken(data.access_token);
       setToken(data.access_token);
 
       const currentUser = await apiRequest(
@@ -42,6 +87,7 @@ export function AuthProvider({ children }) {
 
       return currentUser;
     } catch (error) {
+      setAccessToken(null);
       setToken(null);
       setUser(null);
       throw error;
@@ -50,15 +96,23 @@ export function AuthProvider({ children }) {
     }
   }
 
-  function logout() {
-    setToken(null);
-    setUser(null);
+  async function logout() {
+    try {
+      await apiRequest("/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      setAccessToken(null);
+      setToken(null);
+      setUser(null);
+    }
   }
 
   const value = {
     user,
     token,
     loading,
+    initializing,
     register,
     login,
     logout,

@@ -187,3 +187,18 @@
     right: 4%;
   }
 }
+
+.field-error {
+  margin-top: 6px;
+  color: #c03955;
+  font-size: 11px;
+  text-align: left;
+}
+
+.form-group input[aria-invalid="true"] {
+  border-color: #c03955;
+}
+
+.form-group input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px #f8e3eb;
+}

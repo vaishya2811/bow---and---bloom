@@ -6,8 +6,16 @@ import Dashboard from "./pages/Dashboard";
 import { useAuth } from "./context/AuthContext";
 
 function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, initializing } = useAuth();
   const [showAuth, setShowAuth] = useState(false);
+    // Wait until the previous session check is complete.
+  if (initializing) {
+    return (
+      <div className="app">
+        <p>Preparing your little space... 🎀</p>
+      </div>
+    );
+  }
 
   // Logged-in users go directly to their dashboard.
   if (isAuthenticated) {
