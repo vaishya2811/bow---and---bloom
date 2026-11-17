@@ -1,3 +1,4 @@
+from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, Depends, HTTPException
 
@@ -16,6 +17,14 @@ app = FastAPI(
     description="A personalised multi-user task management application.",
     version="1.0.0",
     debug=settings.DEBUG,
+)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.SESSION_SECRET_KEY,
+    session_cookie="oauth_session",
+    max_age=600,
+    same_site="lax",
+    https_only=settings.COOKIE_SECURE,
 )
 app.add_middleware(
     CORSMiddleware,

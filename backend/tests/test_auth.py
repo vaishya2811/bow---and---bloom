@@ -129,3 +129,183 @@ def test_access_profile_with_valid_token(client):
     assert response.status_code == 200
     assert response.json()["email"] == "profile@example.com"
     assert response.json()["display_name"] == "Profile User"
+
+def test_login_sets_refresh_cookie(client):
+    # Register a user.
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "refresh_cookie@example.com",
+            "password": "TestPassword@123",
+            "display_name": "Refresh Cookie User",
+        },
+    )
+
+    # Log in.
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "refresh_cookie@example.com",
+            "password": "TestPassword@123",
+        },
+    )
+
+    assert response.status_code == 200
+
+    # Access token should be returned in the response body.
+    data = response.json()
+    assert "access_token" in data
+
+    # Refresh token should NOT be returned in the response body.
+    assert "refresh_token" not in data
+
+    # Refresh token should be sent as an HttpOnly cookie.
+    cookie_header = response.headers["set-cookie"]
+
+    assert "refresh_token=" in cookie_header
+    assert "httponly" in cookie_header.lower()
+    assert "path=/api/v1/auth" in cookie_header.lower()
+
+def test_refresh_access_token(client):
+    # Register a user.
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "refresh@example.com",
+            "password": "TestPassword@123",
+            "display_name": "Refresh User",
+        },
+    )
+
+    # Log in and obtain the refresh cookie.
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "refresh@example.com",
+            "password": "TestPassword@123",
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    old_refresh_token = login_response.cookies["refresh_token"]
+
+    # Request a new access token.
+    refresh_response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert refresh_response.status_code == 200
+
+    data = refresh_response.json()
+
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+
+    # A new refresh cookie should replace the old one.
+    new_refresh_token = refresh_response.cookies["refresh_token"]
+
+    assert new_refresh_token != old_refresh_token
+
+def test_old_refresh_token_cannot_be_reused(client):
+    # Register a user.
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "rotation@example.com",
+            "password": "TestPassword@123",
+            "display_name": "Rotation User",
+        },
+    )
+
+    # Log in.
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "rotation@example.com",
+            "password": "TestPassword@123",
+        },
+    )
+
+    old_refresh_token = login_response.cookies["refresh_token"]
+
+    # Rotate the refresh token.
+    refresh_response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert refresh_response.status_code == 200
+
+    # Try using the old token again.
+    reuse_response = client.post(
+        "/api/v1/auth/refresh",
+        cookies={"refresh_token": old_refresh_token},
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert reuse_response.status_code == 401
+    assert reuse_response.json()["detail"] == (
+        "Invalid or expired refresh token"
+    )
+
+def test_logout_revokes_refresh_token(client):
+    # Register a user.
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "logout@example.com",
+            "password": "TestPassword@123",
+            "display_name": "Logout User",
+        },
+    )
+
+    # Log in.
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "logout@example.com",
+            "password": "TestPassword@123",
+            },
+    )
+
+    assert login_response.status_code == 200
+
+    # Save the refresh token before logout.
+    refresh_token = login_response.cookies["refresh_token"]
+
+    # Log out.
+    logout_response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert logout_response.status_code == 204
+
+    # Try using the old refresh token after logout.
+    refresh_response = client.post(
+        "/api/v1/auth/refresh",
+        cookies={"refresh_token": refresh_token},
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert refresh_response.status_code == 401
+
+def test_refresh_without_cookie(client):
+    response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Refresh token is missing"
+
+def test_refresh_with_invalid_origin(client):
+    response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "https://malicious-example.com"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Invalid request origin"

@@ -15,8 +15,8 @@ class User(Base):
         String(255), unique=True, nullable=False
     )
 
-    password_hash: Mapped[str] = mapped_column(
-        String(255), nullable=False
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
     )
 
     display_name: Mapped[str | None] = mapped_column(
@@ -41,3 +41,11 @@ class User(Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
+    refresh_sessions: Mapped[list["RefreshSession"]] = relationship(
+    back_populates="user",
+    cascade="all, delete-orphan",
+    )
+    oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
+    back_populates="user",
+    cascade="all, delete-orphan",
+)

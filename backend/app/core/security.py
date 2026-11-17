@@ -1,3 +1,6 @@
+
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -39,3 +42,13 @@ def create_access_token(user_id: int) -> str:
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
+
+
+def create_refresh_token() -> str:
+    """Generate a cryptographically secure random refresh token."""
+    return secrets.token_urlsafe(64)
+
+
+def hash_refresh_token(token: str) -> str:
+    """Hash the refresh token using SHA-256."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
