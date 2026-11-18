@@ -1,3 +1,4 @@
+
 import enum
 from datetime import datetime
 
@@ -56,11 +57,13 @@ class Task(Base):
     )
 
     due_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
     )
 
     updated_at: Mapped[datetime] = mapped_column(
@@ -69,4 +72,11 @@ class Task(Base):
         onupdate=func.now(),
     )
 
-    owner: Mapped["User"] = relationship(back_populates="tasks")
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    owner: Mapped["User"] = relationship(
+        back_populates="tasks"
+    )

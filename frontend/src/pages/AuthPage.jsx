@@ -1,5 +1,6 @@
 
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import {
   validateField,
   validateAuthForm,
@@ -20,6 +21,24 @@ function AuthPage() {
 
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
+
+  const googleLoginUrl = `${
+    import.meta.env.VITE_API_BASE_URL
+  }/auth/google/login`;
+
+  // Handle OAuth callback errors
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.has("oauth_error")) {
+      setError("Google sign-in failed. Please try again.");
+      window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname
+      );
+    }
+  }, []);
 
   // Validate a field when the user leaves it
   function handleBlur(event) {
@@ -166,7 +185,6 @@ function AuthPage() {
         </p>
 
         <form onSubmit={handleSubmit} noValidate>
-
           {/* Display Name */}
           {isRegister && (
             <div className="form-group">
@@ -305,6 +323,26 @@ function AuthPage() {
                 : "Sign in ♡"}
           </button>
         </form>
+
+        {/* Google Sign-in - Login Mode Only */}
+        {!isRegister && (
+          <div className="oauth-section">
+            <div className="oauth-divider">
+              <span>OR</span>
+            </div>
+
+            <button
+              type="button"
+              className="google-login"
+              onClick={() => {
+                window.location.href = googleLoginUrl;
+              }}
+            >
+              <span className="google-icon">G</span>
+              Continue with Google
+            </button>
+          </div>
+        )}
 
         {/* Switch Authentication Mode */}
         <p className="auth-switch">

@@ -1,9 +1,11 @@
 
-
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
+import Analytics from "./Analytics";
+import AIChat from "./AIChat";
 import "./Dashboard.css";
+import "./DashboardNavigation.css";
 
 const STATUS_OPTIONS = ["PENDING", "IN_PROGRESS", "COMPLETED"];
 
@@ -28,8 +30,6 @@ const KANBAN_COLUMNS = [
   },
 ];
 
-// Convert an API datetime into the YYYY-MM-DD format
-// required by an HTML date input.
 function formatDateForInput(dateValue) {
   if (!dateValue) return "";
 
@@ -47,15 +47,19 @@ function formatDateForInput(dateValue) {
 function Dashboard() {
   const { user, token, logout } = useAuth();
 
+  const [activeView, setActiveView] = useState("tasks");
+
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverStatus, setDragOverStatus] = useState(null);
 
@@ -88,8 +92,6 @@ function Dashboard() {
     setSaving(true);
     setError("");
 
-    // Treat the selected date as the end of that day
-    // in the user's local timezone, then convert it to UTC.
     const formattedDueDate = dueDate
       ? new Date(`${dueDate}T23:59:59`).toISOString()
       : null;
@@ -214,6 +216,8 @@ function Dashboard() {
     setDescription(task.description || "");
     setDueDate(formatDateForInput(task.due_date));
 
+    setActiveView("tasks");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -275,249 +279,317 @@ function Dashboard() {
           <span>
             Welcome, {user?.display_name || "Bloom"} ♡
           </span>
+
           <button onClick={logout}>Logout</button>
         </div>
       </header>
 
-      <section className="dashboard-content">
-        <div className="dashboard-heading">
-          <div>
-            <p className="dashboard-eyebrow">
-              YOUR LITTLE PRODUCTIVITY SPACE
-            </p>
+      <nav className="dashboard-navigation">
+        <div className="dashboard-navigation-inner">
+          <button
+            type="button"
+            className={`dashboard-nav-link ${
+              activeView === "tasks" ? "active" : ""
+            }`}
+            onClick={() => setActiveView("tasks")}
+          >
+            <span>🎀</span> My Tasks
+          </button>
 
-            <h1>
-              Hello, {user?.display_name || "beautiful"}! 🌷
-            </h1>
+          <button
+            type="button"
+            className={`dashboard-nav-link ${
+              activeView === "analytics" ? "active" : ""
+            }`}
+            onClick={() => setActiveView("analytics")}
+          >
+            <span>📊</span> Analytics
+          </button>
 
-            <p>
-              Every little step brings you closer to your dreams.
-            </p>
-          </div>
-
-          <div className="dashboard-flower">✿</div>
+          <button
+            type="button"
+            className={`dashboard-nav-link ${
+              activeView === "ai" ? "active" : ""
+            }`}
+            onClick={() => setActiveView("ai")}
+          >
+            <span>✧</span> Bloom AI
+          </button>
         </div>
+      </nav>
 
-        {/* Statistics */}
-        <section className="stats-grid">
-          {stats.map((stat) => (
-            <article className="stat-card" key={stat.label}>
-              <span>{stat.icon}</span>
-              <div>
-                <p>{stat.label}</p>
-                <h2>{stat.value}</h2>
+      <section className="dashboard-content">
+        {activeView !== "ai" && (
+          <div className="dashboard-heading">
+            <div>
+              <p className="dashboard-eyebrow">
+                YOUR LITTLE PRODUCTIVITY SPACE
+              </p>
+
+              <h1>
+                Hello, {user?.display_name || "Bloom"}! 🌷
+              </h1>
+
+              <p>
+                Every little step brings you closer to your dreams.
+              </p>
+            </div>
+
+            <div className="dashboard-flower">✿</div>
+          </div>
+        )}
+
+        {activeView === "tasks" && (
+          <>
+            <section className="stats-grid">
+              {stats.map((stat) => (
+                <article className="stat-card" key={stat.label}>
+                  <span>{stat.icon}</span>
+                  <div>
+                    <p>{stat.label}</p>
+                    <h2>{stat.value}</h2>
+                  </div>
+                </article>
+              ))}
+            </section>
+
+            <section className="task-form-card">
+              <div className="section-heading">
+                <h2>
+                  {editingId
+                    ? "Edit your task ♡"
+                    : "A new little goal 🎀"}
+                </h2>
+
+                <p>
+                  Write down something you want to accomplish.
+                </p>
               </div>
-            </article>
-          ))}
-        </section>
 
-        {/* Task Form */}
-        <section className="task-form-card">
-          <div className="section-heading">
-            <h2>
-              {editingId ? "Edit your task ♡" : "A new little goal 🎀"}
-            </h2>
-            <p>Write down something you want to accomplish.</p>
-          </div>
+              <form onSubmit={handleSubmit} className="task-form">
+                <input
+                  type="text"
+                  placeholder="What would you like to do?"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  maxLength={200}
+                  required
+                />
 
-          <form onSubmit={handleSubmit} className="task-form">
-            <input
-              type="text"
-              placeholder="What would you like to do?"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={200}
-              required
-            />
+                <textarea
+                  placeholder="Add a little description (optional)"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={3}
+                />
 
-            <textarea
-              placeholder="Add a little description (optional)"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-            />
+                <div className="due-date-field">
+                  <label htmlFor="task-due-date">
+                    Due date ♡
+                  </label>
 
-            {/* Due Date */}
-            <div className="due-date-field">
-              <label htmlFor="task-due-date">
-                Due date ♡
-              </label>
+                  <input
+                    id="task-due-date"
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
 
-              <input
-                id="task-due-date"
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-              />
+                  {dueDate && (
+                    <button
+                      type="button"
+                      className="cancel-button"
+                      onClick={() => setDueDate("")}
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
 
-              {dueDate && (
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={() => setDueDate("")}
-                >
-                  Clear date
-                </button>
+                <div className="task-form-actions">
+                  <button type="submit" disabled={saving}>
+                    {saving
+                      ? "Saving..."
+                      : editingId
+                        ? "Update task ♡"
+                        : "Add to my list ♡"}
+                  </button>
+
+                  {editingId && (
+                    <button
+                      type="button"
+                      className="cancel-button"
+                      onClick={cancelEditing}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            </section>
+
+            <section className="task-list-section">
+              <div className="section-heading">
+                <h2>My little task board 🌷</h2>
+                <p>
+                  Organise your goals, one little step at a time.
+                </p>
+              </div>
+
+              <div className="task-controls">
+                <input
+                  type="search"
+                  placeholder="Search your tasks..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+
+              {error && (
+                <p className="dashboard-error">{error}</p>
               )}
-            </div>
 
-            <div className="task-form-actions">
-              <button type="submit" disabled={saving}>
-                {saving
-                  ? "Saving..."
-                  : editingId
-                    ? "Update task ♡"
-                    : "Add to my list ♡"}
-              </button>
+              {loading ? (
+                <p className="empty-state">
+                  Gathering your little goals... ♡
+                </p>
+              ) : (
+                <div className="kanban-board">
+                  {KANBAN_COLUMNS.map((column) => {
+                    const columnTasks = tasksByStatus[column.status];
 
-              {editingId && (
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={cancelEditing}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
+                    return (
+                      <section
+                        className={`kanban-column ${column.status.toLowerCase()} ${
+                          dragOverStatus === column.status
+                            ? "drag-over"
+                            : ""
+                        }`}
+                        key={column.status}
+                        onDragOver={(event) =>
+                          handleDragOver(event, column.status)
+                        }
+                        onDrop={(event) =>
+                          handleDrop(event, column.status)
+                        }
+                        onDragLeave={() =>
+                          setDragOverStatus(null)
+                        }
+                      >
+                        <div className="kanban-column-heading">
+                          <div>
+                            <h3>
+                              {column.icon} {column.title}
+                            </h3>
 
-        {/* Kanban Board */}
-        <section className="task-list-section">
-          <div className="section-heading">
-            <h2>My little task board 🌷</h2>
-            <p>Organise your goals, one little step at a time.</p>
-          </div>
+                            <p>{column.description}</p>
+                          </div>
 
-          <div className="task-controls">
-            <input
-              type="search"
-              placeholder="Search your tasks..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          {error && (
-            <p className="dashboard-error">{error}</p>
-          )}
-
-          {loading ? (
-            <p className="empty-state">
-              Gathering your little goals... ♡
-            </p>
-          ) : (
-            <div className="kanban-board">
-              {KANBAN_COLUMNS.map((column) => {
-                const columnTasks = tasksByStatus[column.status];
-
-                return (
-                  <section
-                    className={`kanban-column ${column.status.toLowerCase()} ${
-                      dragOverStatus === column.status ? "drag-over" : ""
-                    }`}
-                    key={column.status}
-                    onDragOver={(event) =>
-                      handleDragOver(event, column.status)
-                    }
-                    onDrop={(event) =>
-                      handleDrop(event, column.status)
-                    }
-                    onDragLeave={() => setDragOverStatus(null)}
-                  >
-                    <div className="kanban-column-heading">
-                      <div>
-                        <h3>
-                          {column.icon} {column.title}
-                        </h3>
-                        <p>{column.description}</p>
-                      </div>
-
-                      <span className="kanban-count">
-                        {columnTasks.length}
-                      </span>
-                    </div>
-
-                    <div className="kanban-task-list">
-                      {columnTasks.length === 0 ? (
-                        <div className="kanban-empty">
-                          <span>♡</span>
-                          <p>No tasks here yet</p>
+                          <span className="kanban-count">
+                            {columnTasks.length}
+                          </span>
                         </div>
-                      ) : (
-                        columnTasks.map((task) => (
-                          <article
-                            className={`kanban-task-card ${
-                              draggedTaskId === task.id ? "dragging" : ""
-                            }`}
-                            key={task.id}
-                            draggable={true}
-                            onDragStart={(event) =>
-                              handleDragStart(event, task)
-                            }
-                            onDragEnd={() => {
-                              setDraggedTaskId(null);
-                              setDragOverStatus(null);
-                            }}
-                          >
-                            <div className="kanban-task-details">
-                              <h4>{task.title}</h4>
 
-                              {task.description && (
-                                <p>{task.description}</p>
-                              )}
-
-                              {task.due_date && (
-                                <p className="task-due-date">
-                                  <span>📅</span>{" "}
-                                  Due: {new Date(task.due_date).toLocaleDateString()}
-                                </p>
-                              )}
+                        <div className="kanban-task-list">
+                          {columnTasks.length === 0 ? (
+                            <div className="kanban-empty">
+                              <span>♡</span>
+                              <p>No tasks here yet</p>
                             </div>
-
-                            <div className="kanban-task-actions">
-                              <select
-                                aria-label={`Move ${task.title} to another status`}
-                                value={task.status}
-                                onChange={(e) =>
-                                  changeStatus(task, e.target.value)
+                          ) : (
+                            columnTasks.map((task) => (
+                              <article
+                                className={`kanban-task-card ${
+                                  draggedTaskId === task.id
+                                    ? "dragging"
+                                    : ""
+                                }`}
+                                key={task.id}
+                                draggable={true}
+                                onDragStart={(event) =>
+                                  handleDragStart(event, task)
                                 }
+                                onDragEnd={() => {
+                                  setDraggedTaskId(null);
+                                  setDragOverStatus(null);
+                                }}
                               >
-                                {STATUS_OPTIONS.map((status) => (
-                                  <option key={status} value={status}>
-                                    {status.replace("_", " ")}
-                                  </option>
-                                ))}
-                              </select>
+                                <div className="kanban-task-details">
+                                  <h4>{task.title}</h4>
 
-                              <div className="kanban-buttons">
-                                <button
-                                  type="button"
-                                  onClick={() => editTask(task)}
-                                >
-                                  Edit
-                                </button>
+                                  {task.description && (
+                                    <p>{task.description}</p>
+                                  )}
 
-                                <button
-                                  type="button"
-                                  className="delete-button"
-                                  onClick={() => deleteTask(task.id)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
-                          </article>
-                        ))
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                                  {task.due_date && (
+                                    <p className="task-due-date">
+                                      <span>📅</span>{" "}
+                                      Due:{" "}
+                                      {new Date(
+                                        task.due_date
+                                      ).toLocaleDateString()}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="kanban-task-actions">
+                                  <select
+                                    aria-label={`Move ${task.title} to another status`}
+                                    value={task.status}
+                                    onChange={(e) =>
+                                      changeStatus(
+                                        task,
+                                        e.target.value
+                                      )
+                                    }
+                                  >
+                                    {STATUS_OPTIONS.map((status) => (
+                                      <option
+                                        key={status}
+                                        value={status}
+                                      >
+                                        {status.replace("_", " ")}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  <div className="kanban-buttons">
+                                    <button
+                                      type="button"
+                                      onClick={() => editTask(task)}
+                                    >
+                                      Edit
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="delete-button"
+                                      onClick={() =>
+                                        deleteTask(task.id)
+                                      }
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </div>
+                              </article>
+                            ))
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {activeView === "analytics" && (
+          <Analytics tasks={tasks} loading={loading} />
+        )}
+
+        <AIChat token={token} hidden={activeView !== "ai"} />
       </section>
 
       <footer className="dashboard-footer">
@@ -528,3 +600,5 @@ function Dashboard() {
 }
 
 export default Dashboard;
+
+

@@ -1,3 +1,6 @@
+
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -66,8 +69,26 @@ def update_task(
     for field, value in updates.items():
         if isinstance(value, str) and field == "title":
             value = value.strip()
+
             if not value:
-                raise ValueError("Task title cannot be blank")
+                raise ValueError(
+                    "Task title cannot be blank"
+                )
+
+        if field == "status":
+            previous_status = task.status
+
+            if (
+                value == TaskStatus.COMPLETED
+                and previous_status != TaskStatus.COMPLETED
+            ):
+                task.completed_at = datetime.now(timezone.utc)
+
+            elif (
+                previous_status == TaskStatus.COMPLETED
+                and value != TaskStatus.COMPLETED
+            ):
+                task.completed_at = None
 
         setattr(task, field, value)
 

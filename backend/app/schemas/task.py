@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from pydantic import BaseModel, Field, ConfigDict
@@ -12,7 +13,11 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+    )
     description: str | None = None
     status: TaskStatus | None = None
     due_date: datetime | None = None
@@ -26,5 +31,6 @@ class TaskResponse(BaseModel):
     due_date: datetime | None
     created_at: datetime
     updated_at: datetime
+    completed_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)

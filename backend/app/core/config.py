@@ -1,3 +1,4 @@
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,27 +14,31 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     COOKIE_SECURE: bool = False
-       # OAuth session security
+
     SESSION_SECRET_KEY: str
 
-    # Google OAuth
     GOOGLE_CLIENT_ID: str
     GOOGLE_CLIENT_SECRET: str
 
-    # Microsoft OAuth
     MICROSOFT_CLIENT_ID: str
     MICROSOFT_CLIENT_SECRET: str
     MICROSOFT_TENANT: str = "common"
 
-    # Twitter/X OAuth
     TWITTER_CLIENT_ID: str
     TWITTER_CLIENT_SECRET: str
 
-    # OAuth redirect URLs
-    GOOGLE_REDIRECT_URI: str = "http://127.0.0.1:8000/api/v1/auth/google/callback"
-    MICROSOFT_REDIRECT_URI: str = "http://127.0.0.1:8000/api/v1/auth/microsoft/callback"
-    TWITTER_REDIRECT_URI: str = "http://127.0.0.1:8000/api/v1/auth/twitter/callback"
+    GOOGLE_REDIRECT_URI: str = (
+        "http://127.0.0.1:8000/api/v1/auth/google/callback"
+    )
+    MICROSOFT_REDIRECT_URI: str = (
+        "http://127.0.0.1:8000/api/v1/auth/microsoft/callback"
+    )
+    TWITTER_REDIRECT_URI: str = (
+        "http://127.0.0.1:8000/api/v1/auth/twitter/callback"
+    )
 
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.7-flash"
 
     model_config = SettingsConfigDict(
         env_file=".env",
