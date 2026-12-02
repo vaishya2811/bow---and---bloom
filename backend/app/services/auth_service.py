@@ -1,11 +1,22 @@
-from app.models.oauth_account import OAuthAccount
+
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.oauth_account import OAuthAccount
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.schemas.auth import UserRegister
 from app.core.security import hash_password, verify_password
+
+
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCKOUT_MINUTES = 20
+
+
+class AccountLockedError(Exception):
+    """Raised when an account is temporarily locked."""
 
 
 def register_user(
@@ -44,24 +55,56 @@ def authenticate_user(
     email: str,
     password: str,
 ) -> User | None:
+
+    # Lock the user row to safely process simultaneous login attempts.
     user = db.scalar(
-        select(User).where(User.email == email.lower().strip())
+        select(User)
+        .where(User.email == email.lower().strip())
+        .with_for_update()
     )
 
     if not user:
         return None
 
-    # OAuth-only accounts cannot use password login.
-    if not user.password_hash:
+    if not user.is_active or not user.password_hash:
         return None
 
+    now = datetime.now(timezone.utc)
+
+    # Check whether the account is currently locked.
+    if user.locked_until is not None:
+
+        if user.locked_until > now:
+            db.commit()
+            raise AccountLockedError()
+
+        # The previous lockout has expired.
+        user.failed_login_attempts = 0
+        user.locked_until = None
+
+    # Verify the submitted password.
     if not verify_password(password, user.password_hash):
+
+        user.failed_login_attempts += 1
+
+        # Lock the account after the fifth consecutive failure.
+        if user.failed_login_attempts >= MAX_LOGIN_ATTEMPTS:
+            user.locked_until = now + timedelta(
+                minutes=LOGIN_LOCKOUT_MINUTES
+            )
+
+            db.commit()
+            raise AccountLockedError()
+
+        db.commit()
         return None
 
-    if not user.is_active:
-        return None
+    # Successful authentication resets the failure counter.
+    user.failed_login_attempts = 0
+    user.locked_until = None
 
     return user
+
 
 def get_or_create_google_user(
     db: Session,
@@ -78,7 +121,6 @@ def get_or_create_google_user(
 
     email = email.lower().strip()
 
-    # 1. Check whether this Google account is already linked.
     oauth_account = db.scalar(
         select(OAuthAccount).where(
             OAuthAccount.provider == "google",
@@ -94,7 +136,6 @@ def get_or_create_google_user(
 
         return user
 
-    # 2. Never automatically link accounts using email alone.
     existing_user = db.scalar(
         select(User).where(User.email == email)
     )
@@ -105,7 +146,6 @@ def get_or_create_google_user(
             "Please log in using your existing method."
         )
 
-    # 3. Create a new OAuth-only user.
     new_user = User(
         email=email,
         password_hash=None,
@@ -119,10 +159,8 @@ def get_or_create_google_user(
     db.add(new_user)
     db.flush()
 
-    # 4. Create default preferences.
     db.add(UserPreference(user_id=new_user.id))
 
-    # 5. Link the Google identity to this user.
     db.add(
         OAuthAccount(
             user_id=new_user.id,

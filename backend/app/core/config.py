@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Bow & Bloom API"
     DEBUG: bool = False
     DATABASE_URL: str
+    TEST_DATABASE_URL: str | None = None
 
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
@@ -17,8 +18,10 @@ class Settings(BaseSettings):
 
     SESSION_SECRET_KEY: str
 
+
     GOOGLE_CLIENT_ID: str
     GOOGLE_CLIENT_SECRET: str
+    SWAGGER_USERS_JSON: str = "{}"
 
     MICROSOFT_CLIENT_ID: str
     MICROSOFT_CLIENT_SECRET: str

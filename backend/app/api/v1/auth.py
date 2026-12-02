@@ -29,6 +29,7 @@ from app.services.auth_service import (
     register_user,
     authenticate_user,
     get_or_create_google_user,
+    AccountLockedError,
 )
 from app.services.refresh_session_service import (
     create_refresh_session,
@@ -64,10 +65,10 @@ async def google_login(request: Request):
     settings = get_settings()
 
     return await oauth.google.authorize_redirect(
-        request,
-        settings.GOOGLE_REDIRECT_URI,
-    )
-
+    request,
+    settings.GOOGLE_REDIRECT_URI,
+    prompt="select_account"
+)
 
 @router.get("/google/callback")
 async def google_callback(
@@ -163,11 +164,19 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ):
-    user = authenticate_user(
-        db,
-        login_data.email,
-        login_data.password,
-    )
+    try:
+        user = authenticate_user(
+            db,
+            login_data.email,
+            login_data.password,
+        )
+
+    except AccountLockedError:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again after 20 minutes.",
+            headers={"Retry-After": "1200"},
+        )
 
     if user is None:
         raise HTTPException(
@@ -202,7 +211,6 @@ def login(
         "access_token": access_token,
         "token_type": "bearer",
     }
-
 
 # --------------------------------------------------
 # REFRESH ACCESS TOKEN
